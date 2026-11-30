@@ -5,6 +5,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -16,6 +17,8 @@ jobs:
   deploy:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    env:
+      PAGES_ARTIFACT_NAME: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -77,7 +80,36 @@ jobs:
         uses: actions/upload-pages-artifact@v4
         with:
           path: site
+          name: ${{ env.PAGES_ARTIFACT_NAME }}
+
+      - name: Verify uploaded artifact metadata before deployment
+        timeout-minutes: 4
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          endpoint="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts"
+          for attempt in $(seq 1 18); do
+            if response=$(gh api --method GET "$endpoint" -f name="$PAGES_ARTIFACT_NAME" -F per_page=100); then
+              count=$(jq --arg name "$PAGES_ARTIFACT_NAME" '[.artifacts[] | select(.name == $name)] | length' <<< "$response")
+              if [ "$count" -gt 1 ]; then
+                echo "::error::Duplicate artifact name for current attempt; refusing deployment."
+                exit 1
+              fi
+              if [ "$count" -eq 1 ] && jq -e --arg name "$PAGES_ARTIFACT_NAME" --arg sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" '.artifacts[] | select(.name == $name) | (.expired == false and .size_in_bytes > 0 and .workflow_run.head_sha == $sha and (.workflow_run.id | tostring) == $run)' <<< "$response" >/dev/null; then
+                echo "Artifact verified: $PAGES_ARTIFACT_NAME"
+                jq --arg name "$PAGES_ARTIFACT_NAME" '.artifacts[] | select(.name == $name) | {id,name,size_in_bytes,expired,digest}' <<< "$response"
+                exit 0
+              fi
+            fi
+            echo "Metadata not ready (check $attempt/18)."
+            if [ "$attempt" -lt 18 ]; then sleep 10; fi
+          done
+          echo "::error::Artifact metadata unavailable or mismatched; refusing deployment. Start a new workflow run."
+          exit 1
 
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT_NAME }}
