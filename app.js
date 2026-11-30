@@ -232,7 +232,7 @@
                 if(changedController)return;
                 changedController=true;
                 const versionKey='mycar-sw-loaded-v3.3.1';
-                const editorOpen=['app-modal','vehicle-modal','tng-import-modal'].some(id=>{
+                const editorOpen=['app-modal','vehicle-modal','tng-import-modal','settings-modal'].some(id=>{
                     const element=document.getElementById(id);
                     return !!element && !element.classList.contains('hidden') && !element.hidden;
                 });
@@ -257,15 +257,23 @@
 
 
         async function checkMYCARUpdates() {
-            if (!navigator.onLine) { showToast('Connect to internet to check for updates'); return; }
-            try {
+            const status=document.getElementById('sv2-update-status');
+            const button=document.getElementById('sv2-update-check');
+            const report=msg=>{if(status)status.textContent=msg;else showToast(msg);};
+            if(!navigator.onLine){report('Connect to internet to check for updates.');return;}
+            if(button?.disabled)return;
+            if(button)button.disabled=true;
+            report('Checking for updates…');
+            try{
                 const registration=await navigator.serviceWorker?.getRegistration();
-                if (registration) await registration.update();
-            } catch(error) {console.warn('Update check failed',error);}
-            // Changing the query string bypasses the old cache-first v3 worker.
-            const url=new URL(window.location.href);
-            url.searchParams.set('v','3.1.0');
-            window.location.assign(url.href);
+                if(!registration){report('Update service unavailable. Reopen MYCAR to try again.');return;}
+                const before=navigator.serviceWorker.controller;
+                await registration.update();
+                if(registration.installing||registration.waiting||navigator.serviceWorker.controller!==before)
+                    report('Update detected. Finish your work, sync, then close and reopen MYCAR to apply it.');
+                else report('Update check complete. No new service worker detected.');
+            }catch(error){console.warn('Update check failed',error);report('Unable to check for updates. Try again later.');}
+            finally{if(button)button.disabled=false;}
         }
 
         function showToast(msg) {
@@ -1407,6 +1415,6 @@ function go(id){const recovery=id==='recovery';if(recovery)id='restore';if(!Obje
 function open(){generation++;go('home');if(!observer&&typeof MutationObserver==='function'){observer=new MutationObserver(sync);observer.observe(el('mycar-sync-detail'),{childList:true,characterData:true,subtree:true});}el('sv2-avatar-status').textContent='';}
 function close(){generation++;observer?.disconnect();observer=null;el('sv2-avatar-file').value='';el('sv2-avatar-status').textContent='';for(const id of ['sv2-home-avatar','sv2-account-avatar']){const n=el(id);n.querySelector('img').removeAttribute('src');n.querySelector('img').hidden=true;n.querySelector('span').hidden=false;n.querySelector('span').textContent='A';}el('sv2-account-label').textContent='';const modal=el('settings-modal');modal.querySelectorAll('[data-settings-page]').forEach(n=>n.hidden=n.dataset.settingsPage!=='home');el('sv2-title').textContent=titles.home;el('sv2-back').hidden=true;el('sv2-home-sync').textContent='Not yet synced';}
 async function choose(file){const k=key(),g=++generation;if(!k||!file)return;const status=el('sv2-avatar-status');if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>8*1024*1024){status.textContent='Choose a JPEG, PNG or WebP image up to 8 MB.';return;}let url;try{url=URL.createObjectURL(file);const im=new Image();im.src=url;await im.decode();if(!im.naturalWidth||!im.naturalHeight||im.naturalWidth*im.naturalHeight>40000000)throw Error('Image too large');const canvas=document.createElement('canvas');canvas.width=canvas.height=192;const ctx=canvas.getContext('2d');const size=Math.min(im.naturalWidth,im.naturalHeight);ctx.fillStyle='#fff';ctx.fillRect(0,0,192,192);ctx.drawImage(im,(im.naturalWidth-size)/2,(im.naturalHeight-size)/2,size,size,0,0,192,192);const data=canvas.toDataURL('image/jpeg',.82);if(!/^data:image\/jpeg;base64,/.test(data)||data.length>180000)throw Error('Invalid image');if(g!==generation||key()!==k)return;localStorage.setItem(k,data);avatar();status.textContent='Photo saved on this device.';}catch(_){if(g===generation&&key()===k)status.textContent='Unable to save photo. Try a smaller image.';}finally{if(url)URL.revokeObjectURL(url);}}
-function init(){const modal=el('settings-modal');if(!modal)return;modal.addEventListener('click',e=>{const b=e.target.closest('[data-settings-go]');if(b&&modal.contains(b))go(b.dataset.settingsGo);});el('sv2-avatar-choose').addEventListener('click',()=>el('sv2-avatar-file').click());el('sv2-avatar-file').addEventListener('change',e=>{const f=e.target.files?.[0];e.target.value='';choose(f);});el('sv2-avatar-remove').addEventListener('click',()=>{generation++;try{const k=key();if(k)localStorage.removeItem(k);avatar();el('sv2-avatar-status').textContent='Photo removed.';}catch(_){el('sv2-avatar-status').textContent='Unable to remove photo.';}});}
+function init(){const modal=el('settings-modal');if(!modal)return;el('mycar-restore-file').addEventListener('change',e=>{el('sv2-restore-filename').textContent=e.target.files?.[0]?.name||'No file selected';},{capture:true});modal.addEventListener('click',e=>{const b=e.target.closest('[data-settings-go]');if(b&&modal.contains(b))go(b.dataset.settingsGo);});el('sv2-avatar-choose').addEventListener('click',()=>el('sv2-avatar-file').click());el('sv2-avatar-file').addEventListener('change',e=>{const f=e.target.files?.[0];e.target.value='';choose(f);});el('sv2-avatar-remove').addEventListener('click',()=>{generation++;try{const k=key();if(k)localStorage.removeItem(k);avatar();el('sv2-avatar-status').textContent='Photo removed.';}catch(_){el('sv2-avatar-status').textContent='Unable to remove photo.';}});}
 window.MYCARSettingsV2={open,close,go};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
