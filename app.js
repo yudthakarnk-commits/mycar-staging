@@ -454,20 +454,7 @@
                 }
             });
 
-            // Check Tire Mileage
-            const tireDelta = activeVeh.currentOdometer - (activeVeh.lastTireChangeOdometer || 0);
-            const tireLimit = activeVeh.tireMileageLimit || 40000;
-            if (activeVeh.lastTireChangeOdometer > 0 && tireDelta >= tireLimit - 3000) {
-                html += `
-                    <div class="bg-rose-50 border border-rose-200 p-3 rounded-2xl flex items-center justify-between text-xs text-rose-800">
-                        <div class="flex items-center space-x-2">
-                            <svg aria-hidden="true" focusable="false" class="app-icon text-rose-600" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg"><path fill="currentColor" d="M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zm0-384c13.3 0 24 10.7 24 24l0 112c0 13.3-10.7 24-24 24s-24-10.7-24-24l0-112c0-13.3 10.7-24 24-24zM224 352a32 32 0 1 1 64 0 32 32 0 1 1 -64 0z"></path></svg>
-                            <span><strong>Tire Alert:</strong> Driven ${tireDelta} km since last change. Recommended check/replacement soon!</span>
-                        </div>
-                        <button onclick="switchTab('maintenance')" class="font-bold underline">Service</button>
-                    </div>
-                `;
-            }
+            // Tire alerts are rendered by MYCARService from the existing tire forecast state.
 
             banner.innerHTML = html;
         }
@@ -1390,8 +1377,8 @@ function account(){return STORAGE_KEY&&AuthManager.currentUser&&STORAGE_KEY===('
 let context=null;
 const labels={unconfigured:'Not configured / disabled',normal:'Normal',soon:'Due soon',due:'Service due',overdue:'Overdue'};
 const fmt=n=>n.toLocaleString('en-US',{maximumFractionDigits:1});
-function render(){const badge=el('mycar-service-badge'),banner=el('mycar-service-banner'),status=el('mycar-service-status'),detail=el('mycar-service-detail'),nav=el('nav-maintenance');if(!badge||!banner||!status||!detail)return;const v=getActiveVehicle(),s=account()?evaluate(v,dbData,localToday()):{state:'unconfigured'},alert=['soon','due','overdue'].includes(s.state),level=s.state==='soon'?'soon':alert?'due':'normal';badge.hidden=!alert;badge.dataset.level=level;banner.hidden=!alert;banner.dataset.level=level;status.dataset.level=level;status.textContent=labels[s.state];nav?.setAttribute('aria-label','Service: '+labels[s.state]);const r=v.serviceReminder;let parts=[];if(s.state!=='unconfigured'){parts.push('Current: '+fmt(s.current)+' km');if(nonneg(r.lastServiceOdometer))parts.push('Last service: '+fmt(r.lastServiceOdometer)+' km');if(validDate(r.lastServiceDate))parts.push('Last date: '+r.lastServiceDate);if(s.nextKm!==null)parts.push('Next: '+fmt(s.nextKm)+' km ('+fmt(Math.abs(s.km))+' km '+(s.km<0?'overdue':'remaining')+')');if(s.nextDate!==null)parts.push('Due date: '+s.nextDate+' ('+Math.abs(s.days)+' days '+(s.days<0?'overdue':'remaining')+')');}detail.textContent=parts.join(' · ')||'Configure a schedule for this vehicle.';banner.textContent=labels[s.state]+': '+parts.join(' · ');el('mycar-service-mark').disabled=s.state==='unconfigured';renderV2(v,s);}
-function clear(){context=null;presentation(null,{state:'unconfigured'},{state:'unconfigured'});put('mycar-service-status',labels.unconfigured);put('mycar-service-detail','Configure a schedule for this vehicle.');el('mycar-service-mark').disabled=true;el('svc2-tire-config').disabled=true;el('svc2-tire-replace').disabled=true;if(el('mycar-service-dialog')?.open)el('mycar-service-dialog').close();if(el('mycar-service-badge'))el('mycar-service-badge').hidden=true;if(el('mycar-service-banner'))el('mycar-service-banner').hidden=true;}
+function render(){const badge=el('mycar-service-badge'),banner=el('mycar-service-banner'),status=el('mycar-service-status'),detail=el('mycar-service-detail'),nav=el('nav-maintenance');if(!badge||!banner||!status||!detail)return;const v=getActiveVehicle(),s=account()?evaluate(v,dbData,localToday()):{state:'unconfigured'},alert=['soon','due','overdue'].includes(s.state),level=s.state==='soon'?'soon':alert?'due':'normal';badge.hidden=!alert;badge.dataset.level=level;banner.hidden=!alert;banner.dataset.level=level;status.dataset.level=level;status.textContent=labels[s.state];nav?.setAttribute('aria-label','Service: '+labels[s.state]);const r=v.serviceReminder;let parts=[];if(s.state!=='unconfigured'){parts.push('Current: '+fmt(s.current)+' km');if(nonneg(r.lastServiceOdometer))parts.push('Last service: '+fmt(r.lastServiceOdometer)+' km');if(validDate(r.lastServiceDate))parts.push('Last date: '+r.lastServiceDate);if(s.nextKm!==null)parts.push('Next: '+fmt(s.nextKm)+' km ('+fmt(Math.abs(s.km))+' km '+(s.km<0?'overdue':'remaining')+')');if(s.nextDate!==null)parts.push('Due date: '+s.nextDate+' ('+Math.abs(s.days)+' days '+(s.days<0?'overdue':'remaining')+')');}detail.textContent=parts.join(' · ')||'Configure a schedule for this vehicle.';el('mycar-service-mark').disabled=s.state==='unconfigured';renderV2(v,s);}
+function clear(){context=null;presentation(null,{state:'unconfigured'},{state:'unconfigured'});serviceVisual(null,{state:'unconfigured'},{state:'unconfigured'});put('mycar-service-status',labels.unconfigured);put('mycar-service-detail','Configure a schedule for this vehicle.');el('mycar-service-mark').disabled=true;el('svc2-tire-config').disabled=true;el('svc2-tire-replace').disabled=true;if(el('mycar-service-dialog')?.open)el('mycar-service-dialog').close();if(el('mycar-service-badge'))el('mycar-service-badge').hidden=true;if(el('mycar-service-banner'))el('mycar-service-banner').hidden=true;if(el('mycar-tire-banner'))el('mycar-tire-banner').hidden=true;}
 function open(){if(!account())return;const v=getActiveVehicle(),r=v.serviceReminder||{};context={account:account(),vehicle:v.id,baseline:JSON.stringify(r)};el('mycar-service-vehicle').textContent=v.name;el('sr-enabled').checked=r.enabled===true;for(const [id,k] of [['sr-odo','lastServiceOdometer'],['sr-date','lastServiceDate'],['sr-km','intervalKm'],['sr-months','intervalMonths'],['sr-warning-km','warningKm'],['sr-warning-days','warningDays']])el(id).value=r[k]??'';el('sr-date').max=localToday();el('sr-error').textContent='';el('mycar-service-dialog').showModal();}
 function readNumber(id){const value=el(id).value.trim();return value===''?null:Number(value);}
 function save(e){e.preventDefault();const v=getActiveVehicle(),err=el('sr-error');if(!context||context.account!==account()||context.vehicle!==v.id||context.baseline!==JSON.stringify(v.serviceReminder||{})){err.textContent='Vehicle or schedule changed. Close and reopen settings.';return;}const enabled=el('sr-enabled').checked,r={enabled,lastServiceOdometer:readNumber('sr-odo'),lastServiceDate:el('sr-date').value||null,intervalKm:readNumber('sr-km')??0,intervalMonths:readNumber('sr-months')??0,warningKm:readNumber('sr-warning-km')??0,warningDays:readNumber('sr-warning-days')??0};if(enabled&&(!valid(r,localToday())||(r.lastServiceDate!==null&&(!validDate(r.lastServiceDate)||r.lastServiceDate>localToday()))||(r.lastServiceOdometer!==null&&(!nonneg(r.lastServiceOdometer)||r.lastServiceOdometer>currentOdo(v,dbData,localToday()))))){err.textContent='Check the last service date and odometer, interval and warning values. At least one interval is required.';return;}v.serviceReminder=enabled?r:{...(v.serviceReminder||{}),enabled:false};saveData();el('mycar-service-dialog').close();context=null;refreshActiveView();}
@@ -1435,7 +1422,26 @@ function presentation(v,s,t){
  put(tk+'date',tc?(t.remaining<=0?'Due now':t.estimatedDate||'Not enough reliable data'):'—');put(tk+'days',tc&&t.estimatedDays!==null?'Approx. '+fmt(t.estimatedDays)+' days · last 90 days of mileage history':tc&&t.remaining>0?'Requires reliable dated mileage readings.':'');
  progress(tk+'progress',tc?t.pct:null);el(tk+'config').disabled=!account();el(tk+'replace').disabled=!account();
 }
-function renderV2(v,s){const t=account()?tireForecast(v,dbData,localToday()):{state:'unconfigured'};presentation(v,s,t);const b=el('mycar-service-badge'),nav=el('nav-maintenance');if(rank[t.state]>rank[s.state]){b.hidden=false;b.dataset.level=t.state==='soon'?'soon':'due';}nav?.setAttribute('aria-label','Service: '+labels[s.state]+'; Tires: '+t.state);}
+
+function metricLevel(remaining,warning){return typeof remaining!=='number'||!Number.isFinite(remaining)?'normal':remaining<=0?'due':remaining<=warning?'soon':'normal';}
+function metric(id,level){el(id).dataset.metricLevel=level;}
+function progressCaption(prefix,p){el('svc21-'+prefix+'-progress-label').hidden=p===null;put('svc21-'+prefix+'-percent',p===null?'—':fmt(Math.max(0,p))+'%');}
+function distanceMessage(n){return fmt(Math.abs(n))+' km '+(n<0?'overdue':n===0?'remaining (due now)':'remaining');}
+function dateMessage(n,date){return n<0?fmt(-n)+' '+(n===-1?'day':'days')+' overdue · Due '+date:n===0?'Due today · '+date:fmt(n)+' '+(n===1?'day':'days')+' remaining · Due '+date;}
+function showSummaryAlert(id,state,title,message){const n=el(id);n.hidden=currentActiveTab!=='dashboard'||!['soon','due','overdue'].includes(state);n.dataset.level=state==='soon'?'soon':'due';put(id+'-title',title);put(id+'-message',message);}
+function serviceVisual(v,s,t){
+ const r=v?.serviceReminder||{},configured=s.state!=='unconfigured',tc=t.state!=='unconfigured';
+ const km=configured?metricLevel(s.km,r.warningKm):'normal',dt=configured?metricLevel(s.days,r.warningDays):'normal';
+ metric('svc2-service-value-a',km);metric('svc2-service-value-b',dt);metric('svc2-service-due',dt);metric('svc2-service-next',km);metric('svc2-service-progress',km);
+ const reason=el('svc21-service-reason'),reasons=[];
+ if(configured){if(km==='due')reasons.push(s.km<0?'Mileage limit exceeded':'Mileage limit reached');if(dt==='due')reasons.push(s.days<0?'Date limit exceeded':'Date limit reached');if(!reasons.length&&km==='soon')reasons.push('Mileage limit approaching');if(!reasons.some(x=>x.startsWith('Date'))&&dt==='soon'&&km!=='due')reasons.push('Date limit approaching');}
+ reason.hidden=!reasons.length;reason.textContent=reasons.join(' · ');
+ progressCaption('service',configured&&s.km!==null?(s.current-r.lastServiceOdometer)/r.intervalKm*100:null);progressCaption('tire',tc?t.pct:null);
+ const parts=[];if(configured){if(km!=='normal')parts.push(distanceMessage(s.km));if(dt!=='normal')parts.push(dateMessage(s.days,s.nextDate));}
+ showSummaryAlert('mycar-service-banner',s.state,'Scheduled maintenance '+({soon:'due soon',due:'due',overdue:'overdue'}[s.state]||''),parts.join(' · '));
+ showSummaryAlert('mycar-tire-banner',t.state,'Tire replacement '+({soon:'due soon',due:'due',overdue:'overdue'}[t.state]||''),tc?distanceMessage(t.remaining):'');
+}
+function renderV2(v,s){const t=account()?tireForecast(v,dbData,localToday()):{state:'unconfigured'};presentation(v,s,t);serviceVisual(v,s,t);const b=el('mycar-service-badge'),nav=el('nav-maintenance');if(rank[t.state]>rank[s.state]){b.hidden=false;b.dataset.level=t.state==='soon'?'soon':'due';}nav?.setAttribute('aria-label','Service: '+labels[s.state]+'; Tires: '+t.state);}
 el('svc2-tire-config').addEventListener('click',()=>{if(!account())return;const v=getActiveVehicle();if(!dbData.vehicles.some(x=>x.id===v.id))return;openVehicleModal();editVehicle(v.id);el('veh-tire-limit')?.focus();});
 el('svc2-tire-replace').addEventListener('click',()=>{if(!account())return;const v=getActiveVehicle();openModal('maintenance');el('maint-type').value='Tire Replacement';resetControl();el('maint-odometer').value=v.currentOdometer||'';});
 
